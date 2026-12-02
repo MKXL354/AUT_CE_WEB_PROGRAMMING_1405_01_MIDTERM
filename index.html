@@ -1,30 +1,30 @@
 <!DOCTYPE html>
 <html lang="fa" dir="rtl">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>هوای شهر من</title>
-  <link rel="stylesheet" href="./style.css">
-  <script src="./script.js" defer></script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>هوای شهر من</title>
+    <link rel="stylesheet" href="./style.css">
+    <script src="./script.js" defer></script>
 </head>
 <body>
-  <main class="container">
+<main class="container">
     <h1>هوای شهر من</h1>
 
     <form id="search-form" novalidate>
-      <label for="city-input">نام شهر</label>
-      <div class="search-controls">
-        <input id="city-input" name="city" type="text" autocomplete="off">
-        <button type="submit">جستجو</button>
-      </div>
+        <label for="city-input">نام شهر</label>
+        <div class="search-controls">
+            <input id="city-input" name="city" type="text" autocomplete="off">
+            <button type="submit">جستجو</button>
+        </div>
     </form>
 
     <p id="message" class="message" aria-live="polite"></p>
     <section id="city-choices" aria-label="انتخاب شهر" hidden></section>
     <section id="current-weather" class="card" aria-label="وضعیت فعلی هوا" hidden></section>
     <section id="forecast" aria-label="پیش‌بینی هفت روزه" hidden>
-      <h2>پیش‌بینی هفت روزه</h2>
+        <h2>پیش‌بینی هفت روزه</h2>
     </section>
-  </main>
+</main>
 </body>
 </html>

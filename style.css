@@ -1,72 +1,89 @@
 /* Set the page's readable base colors and typography. */
 body {
-  margin: 0;
-  background: #f3f6f8;
-  color: #1d2d35;
-  font-family: Tahoma, Arial, sans-serif;
-  line-height: 1.6;
+    margin: 0;
+    background: #f3f6f8;
+    color: #1d2d35;
+    font-family: Tahoma, Arial, sans-serif;
+    line-height: 1.6;
 }
 
 /* Keep the content centered and comfortably spaced. */
 .container {
-  box-sizing: border-box;
-  width: min(100%, 960px);
-  margin: 0 auto;
-  padding: 2rem 1rem;
+    box-sizing: border-box;
+    width: min(100%, 960px);
+    margin: 0 auto;
+    padding: 2rem 1rem;
 }
 
 /* Arrange the search label and controls. */
 label {
-  display: block;
-  margin-bottom: 0.5rem;
-  font-weight: bold;
+    display: block;
+    margin-bottom: 0.5rem;
+    font-weight: bold;
 }
 
 .search-controls {
-  display: flex;
-  gap: 0.5rem;
+    display: flex;
+    gap: 0.5rem;
 }
 
 input {
-  box-sizing: border-box;
-  min-width: 0;
-  flex: 1;
-  padding: 0.7rem;
-  border: 1px solid #758891;
-  border-radius: 0.4rem;
-  font: inherit;
+    box-sizing: border-box;
+    min-width: 0;
+    flex: 1;
+    padding: 0.7rem;
+    border: 1px solid #758891;
+    border-radius: 0.4rem;
+    font: inherit;
 }
 
 /* Make buttons and keyboard focus easy to see. */
 button {
-  padding: 0.7rem 1.2rem;
-  border: 0;
-  border-radius: 0.4rem;
-  background: #145d78;
-  color: #fff;
-  font: inherit;
-  cursor: pointer;
+    padding: 0.7rem 1.2rem;
+    border: 0;
+    border-radius: 0.4rem;
+    background: #145d78;
+    color: #fff;
+    font: inherit;
+    cursor: pointer;
 }
 
 button:hover {
-  background: #104a60;
+    background: #104a60;
+}
+
+button:disabled {
+    opacity: 0.6;
+    cursor: wait;
 }
 
 input:focus-visible,
 button:focus-visible {
-  outline: 3px solid #d36b00;
-  outline-offset: 2px;
+    outline: 3px solid #d36b00;
+    outline-offset: 2px;
 }
 
 /* Reserve space for feedback and style weather cards. */
 .message {
-  min-height: 1.6em;
-  margin: 1rem 0;
+    min-height: 1.6em;
+    margin: 1rem 0;
+}
+
+/* Stack city choices while keeping long names within the page. */
+#city-choices:not([hidden]) {
+    display: grid;
+    gap: 0.5rem;
+    margin-bottom: 1rem;
+}
+
+#city-choices button {
+    text-align: right;
+    overflow-wrap: anywhere;
 }
 
 .card {
-  padding: 1.25rem;
-  border: 1px solid #d4dfe4;
-  border-radius: 0.6rem;
-  background: #fff;
+    padding: 1.25rem;
+    border: 1px solid #d4dfe4;
+    border-radius: 0.6rem;
+    background: #fff;
 }
