@@ -4,6 +4,8 @@ const message = document.querySelector('#message');
 const searchButton = searchForm.querySelector('button[type="submit"]');
 const cityChoices = document.querySelector('#city-choices');
 const currentWeather = document.querySelector('#current-weather');
+const forecast = document.querySelector('#forecast');
+const forecastCards = document.querySelector('#forecast-cards');
 let busy = false;
 let selectedCity = null;
 
@@ -118,6 +120,43 @@ function renderCurrentWeather(city, data) {
     currentWeather.hidden = false;
 }
 
+// Build one forecast card from values at the same daily array index.
+function createForecastCard(daily, index) {
+    const card = document.createElement('article');
+    card.className = 'forecast-card';
+
+    const day = document.createElement('h3');
+    day.textContent = index === 0 ? 'امروز' : new Date(`${daily.time[index]}T00:00:00Z`)
+        .toLocaleDateString('fa-IR', { weekday: 'long', timeZone: 'UTC' });
+
+    const condition = getWeatherCondition(daily.weather_code?.[index]);
+    const icon = document.createElement('span');
+    icon.className = 'forecast-icon';
+    icon.textContent = condition.icon;
+    icon.setAttribute('role', 'img');
+    icon.setAttribute('aria-label', condition.description);
+
+    const high = document.createElement('p');
+    high.textContent = `بیشینه: ${formatReading(daily.temperature_2m_max?.[index], '°C')}`;
+    const low = document.createElement('p');
+    low.textContent = `کمینه: ${formatReading(daily.temperature_2m_min?.[index], '°C')}`;
+    const precipitation = document.createElement('p');
+    precipitation.textContent = `احتمال بارش: ${formatReading(daily.precipitation_probability_max?.[index], '%')}`;
+
+    card.append(day, icon, high, low, precipitation);
+    return card;
+}
+
+// Replace the forecast cards with up to seven days from this response.
+function renderForecast(daily) {
+    forecastCards.replaceChildren();
+    const dates = daily.time || [];
+    for (let index = 0; index < dates.length && index < 7; index++) {
+        forecastCards.append(createForecastCard(daily, index));
+    }
+    forecast.hidden = dates.length === 0;
+}
+
 // Update the search and city-choice controls while a request is in progress.
 function setBusy(value) {
     busy = value;
@@ -135,13 +174,17 @@ async function selectCity(city) {
     cityChoices.replaceChildren();
     cityChoices.hidden = true;
     currentWeather.hidden = true;
+    forecast.hidden = true;
     message.textContent = 'در حال دریافت وضعیت هوا…';
 
     try {
         const data = await fetchWeather(city);
         renderCurrentWeather(city, data);
+        renderForecast(data.daily);
         message.textContent = '';
     } catch (error) {
+        currentWeather.hidden = true;
+        forecast.hidden = true;
         message.textContent = 'دریافت وضعیت هوا انجام نشد. دوباره تلاش کنید.';
     } finally {
         setBusy(false);
@@ -183,6 +226,7 @@ async function handleSearch(event) {
     cityChoices.hidden = true;
     selectedCity = null;
     currentWeather.hidden = true;
+    forecast.hidden = true;
     setBusy(true);
     message.textContent = 'در حال جستجو…';
 

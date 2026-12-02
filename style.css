@@ -103,3 +103,42 @@ button:focus-visible {
     font-size: 2.5rem;
     font-weight: bold;
 }
+
+/* Fit forecast cards into rows without overflowing at intermediate widths. */
+.forecast-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.5rem;
+}
+
+.forecast-card {
+    min-width: 0;
+    padding: 0.75rem;
+    border: 1px solid #d4dfe4;
+    border-radius: 0.6rem;
+    background: #fff;
+    overflow-wrap: anywhere;
+}
+
+.forecast-card h3 {
+    margin-top: 0;
+    font-size: 1rem;
+}
+
+.forecast-icon {
+    font-size: 1.5rem;
+}
+
+/* Show all seven days in one row when there is enough room. */
+@media (min-width: 900px) {
+    .forecast-grid {
+        grid-template-columns: repeat(7, minmax(0, 1fr));
+    }
+}
+
+/* Stack forecast cards on narrow screens. */
+@media (max-width: 599px) {
+    .forecast-grid {
+        grid-template-columns: 1fr;
+    }
+}
