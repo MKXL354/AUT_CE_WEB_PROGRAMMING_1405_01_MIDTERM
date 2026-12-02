@@ -81,9 +81,25 @@ button:focus-visible {
     overflow-wrap: anywhere;
 }
 
+/* Give current conditions distinct daytime and nighttime appearances. */
 .card {
     padding: 1.25rem;
     border: 1px solid #d4dfe4;
     border-radius: 0.6rem;
-    background: #fff;
+    background: #e4f3fa;
+}
+
+.card.is-night {
+    border-color: #30465d;
+    background: #1e3349;
+    color: #fff;
+}
+
+.weather-condition {
+    font-size: 1.25rem;
+}
+
+.weather-temperature {
+    font-size: 2.5rem;
+    font-weight: bold;
 }
