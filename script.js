@@ -6,6 +6,7 @@ const cityChoices = document.querySelector('#city-choices');
 const currentWeather = document.querySelector('#current-weather');
 const forecast = document.querySelector('#forecast');
 const forecastCards = document.querySelector('#forecast-cards');
+const cacheDuration = 30 * 60 * 1000;
 let busy = false;
 let selectedCity = null;
 
@@ -84,6 +85,43 @@ async function fetchWeather(city) {
     }
     const data = await response.json();
     return new WeatherResponse(data);
+}
+
+// Read a valid, unexpired forecast for these coordinates.
+function readWeatherCache(city) {
+    try {
+        const key = `weather:${city.latitude}:${city.longitude}`;
+        const entry = JSON.parse(localStorage.getItem(key));
+        if (!entry || typeof entry.savedAt !== 'number' || !Number.isFinite(entry.savedAt)) return null;
+
+        const age = Date.now() - entry.savedAt;
+        const data = entry.data;
+        if (age < 0 || age >= cacheDuration || !data || typeof data !== 'object' ||
+            !data.current || typeof data.current !== 'object' || Array.isArray(data.current) ||
+            !data.daily || typeof data.daily !== 'object' || Array.isArray(data.daily) ||
+            !Array.isArray(data.daily.time) || data.daily.time.length === 0) return null;
+
+        for (const date of data.daily.time) {
+            if (typeof date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(date) ||
+                Number.isNaN(Date.parse(`${date}T00:00:00Z`))) return null;
+        }
+        for (const field of ['weather_code', 'temperature_2m_max', 'temperature_2m_min', 'precipitation_probability_max']) {
+            if (data.daily[field] != null && !Array.isArray(data.daily[field])) return null;
+        }
+        return { data: new WeatherResponse(data), age };
+    } catch (error) {
+        return null;
+    }
+}
+
+// Save the weather response without interrupting lookup if storage fails.
+function saveWeatherCache(city, data, savedAt) {
+    try {
+        const key = `weather:${city.latitude}:${city.longitude}`;
+        localStorage.setItem(key, JSON.stringify({ savedAt, data }));
+    } catch (error) {
+        return;
+    }
 }
 
 // Translate a weather code into a Persian description and icon.
@@ -178,10 +216,22 @@ async function selectCity(city) {
     message.textContent = 'در حال دریافت وضعیت هوا…';
 
     try {
-        const data = await fetchWeather(city);
+        const cached = readWeatherCache(city);
+        let data;
+        if (cached) {
+            data = cached.data;
+        } else {
+            data = await fetchWeather(city);
+            saveWeatherCache(city, data, Date.now());
+        }
         renderCurrentWeather(city, data);
         renderForecast(data.daily);
-        message.textContent = '';
+        if (cached) {
+            const minutes = Math.floor(cached.age / 60000).toLocaleString('fa-IR');
+            message.textContent = `داده از حافظهٔ موقت؛ ${minutes} دقیقه پیش دریافت شده است.`;
+        } else {
+            message.textContent = '';
+        }
     } catch (error) {
         currentWeather.hidden = true;
         forecast.hidden = true;
