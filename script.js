@@ -87,7 +87,7 @@ async function fetchWeather(city) {
     return new WeatherResponse(data);
 }
 
-// Read a valid, unexpired forecast for these coordinates.
+// Read a valid forecast for these coordinates, including expired entries.
 function readWeatherCache(city) {
     try {
         const key = `weather:${city.latitude}:${city.longitude}`;
@@ -96,7 +96,7 @@ function readWeatherCache(city) {
 
         const age = Date.now() - entry.savedAt;
         const data = entry.data;
-        if (age < 0 || age >= cacheDuration || !data || typeof data !== 'object' ||
+        if (age < 0 || !data || typeof data !== 'object' ||
             !data.current || typeof data.current !== 'object' || Array.isArray(data.current) ||
             !data.daily || typeof data.daily !== 'object' || Array.isArray(data.daily) ||
             !Array.isArray(data.daily.time) || data.daily.time.length === 0) return null;
@@ -108,7 +108,7 @@ function readWeatherCache(city) {
         for (const field of ['weather_code', 'temperature_2m_max', 'temperature_2m_min', 'precipitation_probability_max']) {
             if (data.daily[field] != null && !Array.isArray(data.daily[field])) return null;
         }
-        return { data: new WeatherResponse(data), age };
+        return { data: new WeatherResponse(data), age, savedAt: entry.savedAt };
     } catch (error) {
         return null;
     }
@@ -218,20 +218,25 @@ async function selectCity(city) {
     try {
         const cached = readWeatherCache(city);
         let data;
-        if (cached) {
+        let status = '';
+        if (cached && cached.age < cacheDuration) {
             data = cached.data;
+            const minutes = Math.floor(cached.age / 60000).toLocaleString('fa-IR');
+            status = `داده از حافظهٔ موقت؛ ${minutes} دقیقه پیش دریافت شده است.`;
         } else {
-            data = await fetchWeather(city);
-            saveWeatherCache(city, data, Date.now());
+            try {
+                data = await fetchWeather(city);
+                saveWeatherCache(city, data, Date.now());
+            } catch (error) {
+                if (!cached) throw error;
+                data = cached.data;
+                const minutes = Math.floor((Date.now() - cached.savedAt) / 60000).toLocaleString('fa-IR');
+                status = `دریافت وضعیت هوا انجام نشد. دوباره تلاش کنید. دادهٔ قدیمی؛ ${minutes} دقیقه پیش دریافت شده است.`;
+            }
         }
         renderCurrentWeather(city, data);
         renderForecast(data.daily);
-        if (cached) {
-            const minutes = Math.floor(cached.age / 60000).toLocaleString('fa-IR');
-            message.textContent = `داده از حافظهٔ موقت؛ ${minutes} دقیقه پیش دریافت شده است.`;
-        } else {
-            message.textContent = '';
-        }
+        message.textContent = status;
     } catch (error) {
         currentWeather.hidden = true;
         forecast.hidden = true;
