@@ -70,16 +70,19 @@ class WeatherResponse {
     }
 }
 
+// Fetch and parse JSON, rejecting unsuccessful HTTP responses.
+async function fetchJSON(url, errorMessage) {
+    const response = await fetch(url);
+    if (!response.ok) {
+        throw new Error(errorMessage);
+    }
+    return await response.json();
+}
+
 // Request matching cities using the trimmed search text.
 async function searchCities(query) {
     const parameters = new URLSearchParams({ name: query, count: maxSearchResults, language: searchLanguage });
-    const response = await fetch(`${geocodingUrl}?${parameters}`);
-
-    if (!response.ok) {
-        throw new Error('City search failed');
-    }
-
-    const data = await response.json();
+    const data = await fetchJSON(`${geocodingUrl}?${parameters}`, 'City search failed');
     const cities = [];
     for (const result of data.results || []) {
         cities.push(new City(result));
@@ -97,11 +100,7 @@ async function fetchWeather(city) {
         timezone: 'auto',
         forecast_days: forecastDays
     });
-    const response = await fetch(`${forecastUrl}?${parameters}`);
-    if (!response.ok) {
-        throw new Error('Weather request failed');
-    }
-    const data = await response.json();
+    const data = await fetchJSON(`${forecastUrl}?${parameters}`, 'Weather request failed');
     return new WeatherResponse(data);
 }
 
@@ -223,6 +222,12 @@ function renderForecast(daily) {
     forecast.hidden = dates.length === 0;
 }
 
+// Hide the current weather and forecast together.
+function hideWeatherDisplay() {
+    currentWeather.hidden = true;
+    forecast.hidden = true;
+}
+
 // Update the search and city-choice controls while a request is in progress.
 function setBusy(value) {
     busy = value;
@@ -236,17 +241,22 @@ function setBusy(value) {
     }
 }
 
+// Build a city button for either search results or recent cities.
+function createCityButton(city) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = [city.name, city.admin1, city.country].filter(Boolean).join('، ');
+    button.city = city;
+    button.disabled = busy;
+    button.addEventListener('click', handleCityChoice);
+    return button;
+}
+
 // Render recent cities as buttons using the shared city-selection handler.
 function renderRecentCities() {
     recentCityButtons.replaceChildren();
     for (const city of recentCities) {
-        const button = document.createElement('button');
-        button.type = 'button';
-        button.textContent = [city.name, city.admin1, city.country].filter(Boolean).join('، ');
-        button.city = city;
-        button.disabled = busy;
-        button.addEventListener('click', handleCityChoice);
-        recentCityButtons.append(button);
+        recentCityButtons.append(createCityButton(city));
     }
     recentCitiesSection.hidden = recentCities.length === 0;
 }
@@ -291,8 +301,7 @@ async function selectCity(city) {
     setBusy(true);
     cityChoices.replaceChildren();
     cityChoices.hidden = true;
-    currentWeather.hidden = true;
-    forecast.hidden = true;
+    hideWeatherDisplay();
     message.textContent = 'در حال دریافت وضعیت هوا…';
 
     try {
@@ -320,8 +329,7 @@ async function selectCity(city) {
         message.textContent = status;
         rememberCity(city);
     } catch (error) {
-        currentWeather.hidden = true;
-        forecast.hidden = true;
+        hideWeatherDisplay();
         message.textContent = 'دریافت وضعیت هوا انجام نشد. دوباره تلاش کنید.';
     } finally {
         setBusy(false);
@@ -336,12 +344,7 @@ function handleCityChoice(event) {
 // Show accessible choices up to the configured search result limit.
 function showCityChoices(cities) {
     for (const city of cities.slice(0, maxSearchResults)) {
-        const button = document.createElement('button');
-        button.type = 'button';
-        button.textContent = [city.name, city.admin1, city.country].filter(Boolean).join('، ');
-        button.city = city;
-        button.addEventListener('click', handleCityChoice);
-        cityChoices.append(button);
+        cityChoices.append(createCityButton(city));
     }
     cityChoices.hidden = false;
     message.textContent = 'شهر مورد نظر را انتخاب کنید.';
@@ -362,8 +365,7 @@ async function handleSearch(event) {
     cityChoices.replaceChildren();
     cityChoices.hidden = true;
     selectedCity = null;
-    currentWeather.hidden = true;
-    forecast.hidden = true;
+    hideWeatherDisplay();
     setBusy(true);
     message.textContent = 'در حال جستجو…';
 
@@ -371,11 +373,13 @@ async function handleSearch(event) {
         const cities = await searchCities(query);
         if (cities.length === 0) {
             message.textContent = 'شهری با این نام پیدا نشد';
-        } else if (cities.length === 1) {
-            await selectCity(cities[0]);
-        } else {
-            showCityChoices(cities);
+            return;
         }
+        if (cities.length === 1) {
+            await selectCity(cities[0]);
+            return;
+        }
+        showCityChoices(cities);
     } catch (error) {
         message.textContent = 'جستجو انجام نشد. دوباره تلاش کنید.';
     } finally {
