@@ -1,16 +1,22 @@
+// CONFIG
+const cacheDuration = 30 * 60 * 1000;
+
 const searchForm = document.querySelector('#search-form');
 const cityInput = document.querySelector('#city-input');
 const message = document.querySelector('#message');
 const searchButton = searchForm.querySelector('button[type="submit"]');
 const cityChoices = document.querySelector('#city-choices');
+const recentCitiesSection = document.querySelector('#recent-cities');
+const recentCityButtons = document.querySelector('#recent-city-buttons');
 const currentWeather = document.querySelector('#current-weather');
 const forecast = document.querySelector('#forecast');
 const forecastCards = document.querySelector('#forecast-cards');
 const fahrenheitToggle = document.querySelector('#fahrenheit-toggle');
-const cacheDuration = 30 * 60 * 1000;
+
 let busy = false;
 let selectedCity = null;
 let displayedWeather = null;
+let recentCities = [];
 
 class City {
     // Keep the location fields used by the app from a geocoding result.
@@ -215,6 +221,58 @@ function setBusy(value) {
     for (const button of cityChoices.querySelectorAll('button')) {
         button.disabled = value;
     }
+    for (const button of recentCityButtons.querySelectorAll('button')) {
+        button.disabled = value;
+    }
+}
+
+// Render recent cities as buttons using the shared city-selection handler.
+function renderRecentCities() {
+    recentCityButtons.replaceChildren();
+    for (const city of recentCities) {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.textContent = [city.name, city.admin1, city.country].filter(Boolean).join('، ');
+        button.city = city;
+        button.disabled = busy;
+        button.addEventListener('click', handleCityChoice);
+        recentCityButtons.append(button);
+    }
+    recentCitiesSection.hidden = recentCities.length === 0;
+}
+
+// Load valid recent city objects when browser storage is available.
+function loadRecentCities() {
+    try {
+        const saved = JSON.parse(localStorage.getItem('recent-cities'));
+        if (!Array.isArray(saved)) return;
+        for (const city of saved) {
+            if (city && typeof city.name === 'string' && Number.isFinite(city.latitude) &&
+                Number.isFinite(city.longitude)) {
+                recentCities.push(new City(city));
+            }
+            if (recentCities.length === 5) break;
+        }
+    } catch (error) {
+        return;
+    }
+}
+
+// Move a viewed city to the front and save at most five cities.
+function rememberCity(city) {
+    const updated = [city];
+    for (const recent of recentCities) {
+        if (recent.latitude !== city.latitude || recent.longitude !== city.longitude) {
+            updated.push(recent);
+        }
+    }
+    recentCities = updated.slice(0, 5);
+    renderRecentCities();
+    try {
+        localStorage.setItem('recent-cities', JSON.stringify(recentCities));
+    } catch (error) {
+        return;
+    }
 }
 
 // Fetch and display weather for the selected city.
@@ -250,6 +308,7 @@ async function selectCity(city) {
         renderForecast(data.daily);
         displayedWeather = data;
         message.textContent = status;
+        rememberCity(city);
     } catch (error) {
         currentWeather.hidden = true;
         forecast.hidden = true;
@@ -337,5 +396,7 @@ function handleTemperatureChange() {
 }
 
 loadTemperatureUnit();
+loadRecentCities();
+renderRecentCities();
 fahrenheitToggle.addEventListener('change', handleTemperatureChange);
 searchForm.addEventListener('submit', handleSearch);

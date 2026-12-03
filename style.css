@@ -37,6 +37,18 @@ input[type="text"] {
     font: inherit;
 }
 
+/* Keep recent city buttons within the page on narrow screens. */
+.recent-city-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+
+.recent-city-buttons button {
+    max-width: 100%;
+    overflow-wrap: anywhere;
+}
+
 /* Keep the temperature unit checkbox and its label together. */
 .unit-control {
     display: flex;
