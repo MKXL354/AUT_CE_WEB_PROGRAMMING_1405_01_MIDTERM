@@ -27,7 +27,7 @@ label {
     gap: 0.5rem;
 }
 
-input {
+input[type="text"] {
     box-sizing: border-box;
     min-width: 0;
     flex: 1;
@@ -35,6 +35,14 @@ input {
     border: 1px solid #758891;
     border-radius: 0.4rem;
     font: inherit;
+}
+
+/* Keep the temperature unit checkbox and its label together. */
+.unit-control {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin-top: 1rem;
 }
 
 /* Make buttons and keyboard focus easy to see. */

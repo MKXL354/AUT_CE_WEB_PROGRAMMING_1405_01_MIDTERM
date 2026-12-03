@@ -6,9 +6,11 @@ const cityChoices = document.querySelector('#city-choices');
 const currentWeather = document.querySelector('#current-weather');
 const forecast = document.querySelector('#forecast');
 const forecastCards = document.querySelector('#forecast-cards');
+const fahrenheitToggle = document.querySelector('#fahrenheit-toggle');
 const cacheDuration = 30 * 60 * 1000;
 let busy = false;
 let selectedCity = null;
+let displayedWeather = null;
 
 class City {
     // Keep the location fields used by the app from a geocoding result.
@@ -144,14 +146,24 @@ function formatReading(value, unit) {
     return value == null ? '—' : `${value} ${unit}`;
 }
 
+// Format a Celsius reading in the selected temperature unit.
+function formatTemperature(value) {
+    if (value == null) return '—';
+    if (fahrenheitToggle.checked) {
+        const fahrenheit = Math.round((value * 9 / 5 + 32) * 10) / 10;
+        return formatReading(fahrenheit, '°F');
+    }
+    return formatReading(value, '°C');
+}
+
 // Display the selected city's current weather using the response data.
 function renderCurrentWeather(city, data) {
     const current = data.current || {};
     const condition = getWeatherCondition(current.weather_code);
     document.querySelector('#weather-city').textContent = [city.name, city.country].filter(Boolean).join('، ');
     document.querySelector('#weather-condition').textContent = `${condition.icon} ${condition.description}`;
-    document.querySelector('#weather-temperature').textContent = formatReading(current.temperature_2m, '°C');
-    document.querySelector('#weather-feels-like').textContent = `دمای احساسی: ${formatReading(current.apparent_temperature, '°C')}`;
+    document.querySelector('#weather-temperature').textContent = formatTemperature(current.temperature_2m);
+    document.querySelector('#weather-feels-like').textContent = `دمای احساسی: ${formatTemperature(current.apparent_temperature)}`;
     document.querySelector('#weather-humidity').textContent = `رطوبت: ${formatReading(current.relative_humidity_2m, '%')}`;
     document.querySelector('#weather-wind').textContent = `سرعت باد: ${formatReading(current.wind_speed_10m, 'km/h')}`;
     currentWeather.classList.toggle('is-night', current.is_day === 0);
@@ -175,9 +187,9 @@ function createForecastCard(daily, index) {
     icon.setAttribute('aria-label', condition.description);
 
     const high = document.createElement('p');
-    high.textContent = `بیشینه: ${formatReading(daily.temperature_2m_max?.[index], '°C')}`;
+    high.textContent = `بیشینه: ${formatTemperature(daily.temperature_2m_max?.[index])}`;
     const low = document.createElement('p');
-    low.textContent = `کمینه: ${formatReading(daily.temperature_2m_min?.[index], '°C')}`;
+    low.textContent = `کمینه: ${formatTemperature(daily.temperature_2m_min?.[index])}`;
     const precipitation = document.createElement('p');
     precipitation.textContent = `احتمال بارش: ${formatReading(daily.precipitation_probability_max?.[index], '%')}`;
 
@@ -236,6 +248,7 @@ async function selectCity(city) {
         }
         renderCurrentWeather(city, data);
         renderForecast(data.daily);
+        displayedWeather = data;
         message.textContent = status;
     } catch (error) {
         currentWeather.hidden = true;
@@ -301,4 +314,28 @@ async function handleSearch(event) {
     }
 }
 
+// Restore the saved temperature unit when storage is available.
+function loadTemperatureUnit() {
+    try {
+        fahrenheitToggle.checked = localStorage.getItem('temperature-unit') === 'F';
+    } catch (error) {
+        return;
+    }
+}
+
+// Re-render visible weather and save the selected temperature unit.
+function handleTemperatureChange() {
+    if (displayedWeather && !currentWeather.hidden) {
+        renderCurrentWeather(selectedCity, displayedWeather);
+        renderForecast(displayedWeather.daily);
+    }
+    try {
+        localStorage.setItem('temperature-unit', fahrenheitToggle.checked ? 'F' : 'C');
+    } catch (error) {
+        return;
+    }
+}
+
+loadTemperatureUnit();
+fahrenheitToggle.addEventListener('change', handleTemperatureChange);
 searchForm.addEventListener('submit', handleSearch);
