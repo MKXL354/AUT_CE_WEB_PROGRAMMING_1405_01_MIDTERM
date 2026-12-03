@@ -1,5 +1,15 @@
 // CONFIG
-const cacheDuration = 30 * 60 * 1000;
+const millisecondsPerMinute = 60 * 1000;
+const cacheDuration = 30 * millisecondsPerMinute;
+const weatherCachePrefix = 'weather:';
+const temperatureUnitKey = 'temperature-unit';
+const recentCitiesKey = 'recent-cities';
+const maxSearchResults = 5;
+const maxRecentCities = 5;
+const forecastDays = 7;
+const searchLanguage = 'fa';
+const geocodingUrl = 'https://geocoding-api.open-meteo.com/v1/search';
+const forecastUrl = 'https://api.open-meteo.com/v1/forecast';
 
 const searchForm = document.querySelector('#search-form');
 const cityInput = document.querySelector('#city-input');
@@ -62,8 +72,8 @@ class WeatherResponse {
 
 // Request matching cities using the trimmed search text.
 async function searchCities(query) {
-    const parameters = new URLSearchParams({ name: query, count: '5', language: 'fa' });
-    const response = await fetch(`https://geocoding-api.open-meteo.com/v1/search?${parameters}`);
+    const parameters = new URLSearchParams({ name: query, count: maxSearchResults, language: searchLanguage });
+    const response = await fetch(`${geocodingUrl}?${parameters}`);
 
     if (!response.ok) {
         throw new Error('City search failed');
@@ -85,9 +95,9 @@ async function fetchWeather(city) {
         current: 'temperature_2m,apparent_temperature,relative_humidity_2m,wind_speed_10m,weather_code,is_day',
         daily: 'weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max',
         timezone: 'auto',
-        forecast_days: '7'
+        forecast_days: forecastDays
     });
-    const response = await fetch(`https://api.open-meteo.com/v1/forecast?${parameters}`);
+    const response = await fetch(`${forecastUrl}?${parameters}`);
     if (!response.ok) {
         throw new Error('Weather request failed');
     }
@@ -98,7 +108,7 @@ async function fetchWeather(city) {
 // Read a valid forecast for these coordinates, including expired entries.
 function readWeatherCache(city) {
     try {
-        const key = `weather:${city.latitude}:${city.longitude}`;
+        const key = `${weatherCachePrefix}${city.latitude}:${city.longitude}`;
         const entry = JSON.parse(localStorage.getItem(key));
         if (!entry || typeof entry.savedAt !== 'number' || !Number.isFinite(entry.savedAt)) return null;
 
@@ -125,7 +135,7 @@ function readWeatherCache(city) {
 // Save the weather response without interrupting lookup if storage fails.
 function saveWeatherCache(city, data, savedAt) {
     try {
-        const key = `weather:${city.latitude}:${city.longitude}`;
+        const key = `${weatherCachePrefix}${city.latitude}:${city.longitude}`;
         localStorage.setItem(key, JSON.stringify({ savedAt, data }));
     } catch (error) {
         return;
@@ -203,11 +213,11 @@ function createForecastCard(daily, index) {
     return card;
 }
 
-// Replace the forecast cards with up to seven days from this response.
+// Replace the forecast cards up to the configured day limit.
 function renderForecast(daily) {
     forecastCards.replaceChildren();
     const dates = daily.time || [];
-    for (let index = 0; index < dates.length && index < 7; index++) {
+    for (let index = 0; index < dates.length && index < forecastDays; index++) {
         forecastCards.append(createForecastCard(daily, index));
     }
     forecast.hidden = dates.length === 0;
@@ -244,21 +254,21 @@ function renderRecentCities() {
 // Load valid recent city objects when browser storage is available.
 function loadRecentCities() {
     try {
-        const saved = JSON.parse(localStorage.getItem('recent-cities'));
+        const saved = JSON.parse(localStorage.getItem(recentCitiesKey));
         if (!Array.isArray(saved)) return;
         for (const city of saved) {
+            if (recentCities.length >= maxRecentCities) break;
             if (city && typeof city.name === 'string' && Number.isFinite(city.latitude) &&
                 Number.isFinite(city.longitude)) {
                 recentCities.push(new City(city));
             }
-            if (recentCities.length === 5) break;
         }
     } catch (error) {
         return;
     }
 }
 
-// Move a viewed city to the front and save at most five cities.
+// Move a viewed city to the front and save up to the configured limit.
 function rememberCity(city) {
     const updated = [city];
     for (const recent of recentCities) {
@@ -266,10 +276,10 @@ function rememberCity(city) {
             updated.push(recent);
         }
     }
-    recentCities = updated.slice(0, 5);
+    recentCities = updated.slice(0, maxRecentCities);
     renderRecentCities();
     try {
-        localStorage.setItem('recent-cities', JSON.stringify(recentCities));
+        localStorage.setItem(recentCitiesKey, JSON.stringify(recentCities));
     } catch (error) {
         return;
     }
@@ -291,7 +301,7 @@ async function selectCity(city) {
         let status = '';
         if (cached && cached.age < cacheDuration) {
             data = cached.data;
-            const minutes = Math.floor(cached.age / 60000).toLocaleString('fa-IR');
+            const minutes = Math.floor(cached.age / millisecondsPerMinute).toLocaleString('fa-IR');
             status = `داده از حافظهٔ موقت؛ ${minutes} دقیقه پیش دریافت شده است.`;
         } else {
             try {
@@ -300,7 +310,7 @@ async function selectCity(city) {
             } catch (error) {
                 if (!cached) throw error;
                 data = cached.data;
-                const minutes = Math.floor((Date.now() - cached.savedAt) / 60000).toLocaleString('fa-IR');
+                const minutes = Math.floor((Date.now() - cached.savedAt) / millisecondsPerMinute).toLocaleString('fa-IR');
                 status = `دریافت وضعیت هوا انجام نشد. دوباره تلاش کنید. دادهٔ قدیمی؛ ${minutes} دقیقه پیش دریافت شده است.`;
             }
         }
@@ -323,9 +333,9 @@ function handleCityChoice(event) {
     if (!busy) selectCity(event.currentTarget.city);
 }
 
-// Show up to five accessible choices for matching cities.
+// Show accessible choices up to the configured search result limit.
 function showCityChoices(cities) {
-    for (const city of cities.slice(0, 5)) {
+    for (const city of cities.slice(0, maxSearchResults)) {
         const button = document.createElement('button');
         button.type = 'button';
         button.textContent = [city.name, city.admin1, city.country].filter(Boolean).join('، ');
@@ -376,7 +386,7 @@ async function handleSearch(event) {
 // Restore the saved temperature unit when storage is available.
 function loadTemperatureUnit() {
     try {
-        fahrenheitToggle.checked = localStorage.getItem('temperature-unit') === 'F';
+        fahrenheitToggle.checked = localStorage.getItem(temperatureUnitKey) === 'F';
     } catch (error) {
         return;
     }
@@ -389,7 +399,7 @@ function handleTemperatureChange() {
         renderForecast(displayedWeather.daily);
     }
     try {
-        localStorage.setItem('temperature-unit', fahrenheitToggle.checked ? 'F' : 'C');
+        localStorage.setItem(temperatureUnitKey, fahrenheitToggle.checked ? 'F' : 'C');
     } catch (error) {
         return;
     }
